@@ -548,10 +548,11 @@ async function authSubmit(ev,mode){
  }catch(e){say("Could not sign in: "+((e&&e.message)||"please try again."));for(const b of ["authIn","authUp"]){const x=document.getElementById(b);if(x)x.disabled=false}}
  return false}
 function goSignedOut(){stopListen();clearTimeout(CLOUD.timer);CLOUD.state="signedout";CLOUD.db=null;CLOUD.usr=null;CLOUD.uid=null;CLOUD.name="";CLOUD.cd=null;CLOUD.syncedJson=null;CLOUD.sync="idle";CLOUD.pushing=false;CLOUD.busyOp=false;cloudUI();storageNotice()}
+function dropSession(){try{localStorage.removeItem("questlog_sb_auth")}catch(e){}}
 function signOutSheet(){
  sheet(`<h3>Sign out?</h3>${CLOUD.state==="foreign"?"<p>This removes the sign-in for "+esc(CLOUD.name||"this account")+" from this browser. The progress on this device stays here, untouched, and nothing is uploaded. Sign back in to the account it belongs to to resume syncing.</p>":"<p>Your progress stays on this device and in your account. Syncing stops until you sign in again. You stay signed in on your other devices.</p>"}${meta().dirty&&CLOUD.state!=="foreign"?'<p class="bad">This device has changes that have not synced yet. They stay on this device and sync after you sign in again.</p>':""}<div class="actions"><button class="btn" id="signOutGo">Sign out</button><button class="btn o" id="signOutAll">Sign out on all devices</button><button class="btn o" id="clearOpen">Sign out and clear this device</button><button class="btn o" onclick="closeSheet()">Cancel</button></div>`);
- document.getElementById("signOutGo").onclick=async()=>{try{await sbClient().auth.signOut({scope:"local"})}catch(e){}goSignedOut();closeSheet();toast("Signed out")};
- document.getElementById("signOutAll").onclick=async()=>{try{await sbClient().auth.signOut({scope:"global"})}catch(e){}goSignedOut();closeSheet();toast("Signed out on all devices")};
+ document.getElementById("signOutGo").onclick=async()=>{try{await sbClient().auth.signOut({scope:"local"})}catch(e){}dropSession();goSignedOut();closeSheet();toast("Signed out")};
+ document.getElementById("signOutAll").onclick=async()=>{try{await sbClient().auth.signOut({scope:"global"})}catch(e){}dropSession();goSignedOut();closeSheet();toast("Signed out on all devices")};
  document.getElementById("clearOpen").onclick=clearDeviceSheet}
 // True only when the account is known to hold everything on this device.
 function safeToClear(){return CLOUD.state==="linked"&&CLOUD.sync==="idle"&&!meta().dirty&&meta().uid===CLOUD.uid&&!storageBlocked}
@@ -573,7 +574,7 @@ async function clearDeviceSheet(){
   if(go.disabled)return;go.disabled=true;
   stopListen();clearTimeout(CLOUD.timer);
   if(CLOUD.state==="linked"){try{await dref(CLOUD.device).delete()}catch(e){}}
-  try{await sbClient().auth.signOut({scope:"local"})}catch(e){}
+  try{await sbClient().auth.signOut({scope:"local"})}catch(e){}dropSession();
   // nothing may write progress back while the page reloads
   save=function(){};setMeta=function(){return false};patchMeta=function(){return false};
   wipeLocalKeys();

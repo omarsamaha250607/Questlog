@@ -410,6 +410,22 @@ with sync_playwright() as pw:
     H23.evaluate("sessionStorage.removeItem('__so');go('me');signOutSheet()"); H23.click("#clearOpen"); w(H23, "!!document.getElementById('clrGo')"); H23.click("#clrGo")
     w(H23, "!localStorage.getItem('questlog')", 12000); pump(2)
     t("F23 Sign out and clear this device ends only this device (scope local)", H23.evaluate("sessionStorage.getItem('__so')")=="local")
+    # ===== F25: a failed logout request (offline) must not leave the browser signed in =====
+    # The real library returns before removing the saved sign-in when the request fails, so the fake does the same here.
+    BROKEN = "(()=>{const a=sbClient().auth;a.signOut=async(o)=>{sessionStorage.setItem('__so',(o&&o.scope)||'global');return{error:{message:'network down'}}}})()"
+    for n, uid, how in (("local", "u_F25a", "#signOutGo"), ("all devices", "u_F25b", "#signOutAll")):
+        cX, X, _ = ctx(br, uid=uid, email=uid[2:].lower() + "@test.dev", local=legacy(xp=11, name="Fx"))
+        X.wait_for_selector("#offerGo"); X.click("#offerGo"); w(X, "CLOUD.state==='linked'&&CLOUD.sync==='idle'")
+        X.evaluate(BROKEN); X.evaluate("go('me');signOutSheet()")
+        t("F25 control: the saved sign-in exists before signing out (" + n + ")", X.evaluate("!!localStorage.getItem('questlog_sb_auth')"))
+        X.click(how); w(X, "CLOUD.state==='signedout'")
+        t("F25 Sign out (" + n + ") removes the saved sign-in even when the logout request fails", X.evaluate("localStorage.getItem('questlog_sb_auth')===null"))
+        t("F25 progress stays on the device after a failed logout request (" + n + ")", X.evaluate("JSON.parse(localStorage.getItem('questlog')).xp")==11)
+    cY, Y, _ = ctx(br, uid="u_F25c", email="f25c@test.dev", local=legacy(xp=12, name="Fy"))
+    Y.wait_for_selector("#offerGo"); Y.click("#offerGo"); w(Y, "CLOUD.state==='linked'&&CLOUD.sync==='idle'")
+    Y.evaluate(BROKEN); Y.evaluate("go('me');signOutSheet()"); Y.click("#clearOpen"); w(Y, "!!document.getElementById('clrGo')"); Y.click("#clrGo")
+    w(Y, "!localStorage.getItem('questlog')", 12000); pump(2)
+    t("F25 Sign out and clear removes the saved sign-in even when the logout request fails", Y.evaluate("localStorage.getItem('questlog_sb_auth')===null"))
     t("F24 links get the same 3 px focus outline as buttons", F23.evaluate("[...document.styleSheets].some(s=>[...s.cssRules].some(r=>r.selectorText&&r.selectorText.includes('a:focus-visible')&&/3px/.test(r.cssText)))"))
     for c_ in (cF, cG, cH): c_.close()
     C.click("#clearOpen")

@@ -410,6 +410,16 @@ with sync_playwright() as pw:
     H23.evaluate("sessionStorage.removeItem('__so');go('me');signOutSheet()"); H23.click("#clearOpen"); w(H23, "!!document.getElementById('clrGo')"); H23.click("#clrGo")
     w(H23, "!localStorage.getItem('questlog')", 12000); pump(2)
     t("F23 Sign out and clear this device ends only this device (scope local)", H23.evaluate("sessionStorage.getItem('__so')")=="local")
+    # ===== F27: Sign out on all devices must not claim success when the server request failed =====
+    for n, uid, brk in (("failed", "u_F27a", True), ("ok", "u_F27b", False)):
+        cZ, Z, _ = ctx(br, uid=uid, email=uid[2:].lower() + "@test.dev", local=legacy(xp=13, name="Fz"))
+        Z.wait_for_selector("#offerGo"); Z.click("#offerGo"); w(Z, "CLOUD.state==='linked'&&CLOUD.sync==='idle'")
+        if brk: Z.evaluate("(()=>{const a=sbClient().auth;a.signOut=async()=>({error:{message:'network down'}})})()")
+        Z.evaluate("go('me');signOutSheet()"); Z.click("#signOutAll"); w(Z, "CLOUD.state==='signedout'"); pump(0.5)
+        tx = Z.evaluate("document.body.innerText")
+        if brk: t("F27 failed global sign-out says it only signed out here and other devices may still be signed in", "this device only" in tx and "other devices may still be signed in" in tx and "Signed out on all devices" not in tx, tx[-200:])
+        else: t("F27 successful global sign-out still says Signed out on all devices", "Signed out on all devices" in tx and "this device only" not in tx, tx[-200:])
+        t("F27 the saved sign-in is removed either way (" + n + ")", Z.evaluate("localStorage.getItem('questlog_sb_auth')===null"))
     # ===== F25: a failed logout request (offline) must not leave the browser signed in =====
     # The real library returns before removing the saved sign-in when the request fails, so the fake does the same here.
     BROKEN = "(()=>{const a=sbClient().auth;a.signOut=async(o)=>{sessionStorage.setItem('__so',(o&&o.scope)||'global');return{error:{message:'network down'}}}})()"
